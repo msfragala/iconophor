@@ -3,6 +3,7 @@
 	"version": "0.1.0",
 	"repository": "git@github.com:msfragala/iconophor.git",
 	"author": "Mitchell Fragala <ms.fragala@gmail.com>",
+	"license": "MIT",
 	"type": "module",
 	"scripts": {
 		"build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && rolldown -c && tsc --declaration --emitDeclarationOnly",
