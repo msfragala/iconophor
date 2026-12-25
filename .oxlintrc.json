@@ -1,0 +1,12 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"plugins": ["typescript", "import", "unicorn", "oxc"],
+	"categories": { "correctness": "error" },
+	"env": { "builtin": true, "node": true, "browser": true },
+	"rules": {
+		"import/first": "error",
+		"import/newline-after-import": "error",
+		"import/no-duplicates": "error"
+	},
+	"ignorePatterns": ["dist"]
+}
