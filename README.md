@@ -101,3 +101,12 @@ An empty value removes the attribute. When only one of `width` and `height` is g
 | `?stroke-miterlimit` | Overrides or sets the `stroke-miterlimit` on the root `<svg>` element                                                                                                                                                                                                                                                  |
 | `?stroke-opacity`    | Overrides or sets the `stroke-opacity` on the root `<svg>` element                                                                                                                                                                                                                                                     |
 | `?stroke-width`      | Overrides or sets the `stroke-width` on the root `<svg>` element                                                                                                                                                                                                                                                       |
+
+## Releasing
+
+Releases are automated with [Changesets](https://changesets.dev).
+
+1. In a pull request with a user-facing change, run `pnpm changeset`, pick the bump type, and commit the generated file.
+2. Once it merges to `main`, the release workflow opens (or updates) a "Version Packages" pull request with the new version and changelog.
+3. Merging that pull request stages the version on npm, pushes a git tag, and creates a GitHub release.
+4. A maintainer approves the staged version on npmjs.com (Staged Packages tab, or `npm stage approve <stage-id>`) with 2FA. It isn’t installable until then. If you reject it, delete the tag and GitHub release by hand.
