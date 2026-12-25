@@ -29,7 +29,14 @@ export function fromSVG(svg: string, options: Options | URLSearchParams = {}) {
 		plugins.convertToSymbol(root, options);
 	}
 
-	return toXml(tree);
+	// `toXml` encodes hyphens in comments, but entities aren't decoded there, so write them
+	// back as they were parsed. That's safe: a parsed comment can't contain `-->`
+	visit(tree, 'comment', (comment) => {
+		Object.assign(comment, { type: 'raw', value: `<!--${comment.value}-->` });
+	});
+
+	// The parser never creates `raw` nodes, so this only applies to the comments
+	return toXml(tree, { allowDangerousXml: true });
 }
 
 export async function fromURL(url: string, options: Options | URLSearchParams = {}) {
