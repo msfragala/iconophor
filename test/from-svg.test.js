@@ -112,3 +112,11 @@ test('fromURL transforms a response or passes on its error status', async (t) =>
 	assert.equal(await fromURL('ok', { width: 10 }), run(wide, 'width=10'));
 	assert.equal((await fromURL('missing')).status, 404);
 });
+
+test('comments are written back verbatim', () => {
+	const comment = '<!-- lucide-static v1.0 - <ISC> & more -->';
+	assert.equal(
+		run(`${comment}<svg>${comment}</svg>`, 'fill=red'),
+		`${comment}<svg fill="red">${comment}</svg>`,
+	);
+});
