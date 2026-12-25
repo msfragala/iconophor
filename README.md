@@ -1,106 +1,128 @@
 # Iconophor
 
-Create API endpoints for your SVG icon library with support for transforming the SVG markup using URL search parameters.
+Iconophor transforms SVGs using URL search parameters, so you can build icon library endpoints where each request resizes or restyles the icon.
+
+```
+GET /icons/camera?width=48&stroke=%23f00
+```
+
+```xml
+<!-- Source icon -->
+<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor">…</svg>
+
+<!-- Response -->
+<svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#f00">…</svg>
+```
 
 ## Installation
 
-```
+```sh
 pnpm add iconophor
 ```
 
-Requires Node.js 22.12 or newer.
+Requires Node.js 22.12 or newer. Works with both `import` and `require`, and ships TypeScript types.
 
 ## Usage
 
-Here is an example of setting up a basic endpoint:
+Pass the SVG markup and the request’s search parameters to `fromSVG`. This Next.js route serves icons from [Lucide](https://lucide.dev):
 
 ```ts
+// app/icons/[icon]/route.ts
 import { fromSVG } from 'iconophor';
 
-export async function GET(request: Request) {
+export async function GET(request: Request, context: RouteContext<'/icons/[icon]'>) {
+	const { icon } = await context.params;
+
+	// The name ends up in a URL, so only accept the characters icon names use
+	if (!/^[a-z0-9-]+$/.test(icon)) {
+		return new Response(null, { status: 404 });
+	}
+
+	const response = await fetch(`https://unpkg.com/lucide-static/icons/${icon}.svg`);
+
+	if (!response.ok) {
+		return new Response(null, { status: response.status });
+	}
+
 	const { searchParams } = new URL(request.url);
-	const url = '<url-to-some-svg-icon>';
-	const response = await fetch(url);
-	const text = await response.text();
-	// Pass the SVG content as a string, along with the search parameters from the request
-	const svg = fromSVG(text, searchParams);
-	return new Response(svg);
+	const svg = fromSVG(await response.text(), searchParams);
+
+	return new Response(svg, {
+		headers: {
+			'Cache-Control': 'public, max-age=3600, s-maxage=86400',
+			'Content-Type': 'image/svg+xml; charset=utf-8',
+		},
+	});
 }
 ```
 
-Here is a more real-life example of setting up an endpoint in Next.js:
+The handler uses the standard `Request` and `Response` objects, so the same approach works in any framework or runtime that provides them.
 
-```tsx
-// app/iconophor/icons/[icon]/route.ts
-import { fromSVG } from 'iconophor';
+Iconophor does not sanitize SVGs. Scripts and event handlers in the source are passed through, so only serve icons from sources you trust.
 
-export async function GET(request: Request, context: RouteContext<'/iconophor/icons/[icon]'>) {
-	try {
-		const { icon } = await context.params;
-		const { searchParams } = new URL(request.url);
-		const url = '<url-to-svg-icon-based-on-icon-param>';
-		const response = await fetch(url);
+## Search parameters
 
-		if (!response.ok) {
-			return new Response('', { status: response.status });
-		}
+| Parameter           | Effect                                                                               |
+| ------------------- | ------------------------------------------------------------------------------------ |
+| `width`, `height`   | Resizes the icon. Give only one and the other is calculated from the `viewBox`       |
+| `replace-colors`    | Replaces every `fill` and `stroke` attribute in the icon, except those set to `none` |
+| `symbol=true`       | Wraps the icon in a `<symbol>` for use with `<use>` ([see below](#symbols))          |
+| `color`             | Sets `color` on the root `<svg>`                                                     |
+| `fill`              | Sets `fill` on the root `<svg>`                                                      |
+| `fill-opacity`      | Sets `fill-opacity` on the root `<svg>`                                              |
+| `fill-rule`         | Sets `fill-rule` on the root `<svg>`                                                 |
+| `stroke`            | Sets `stroke` on the root `<svg>`                                                    |
+| `stroke-dasharray`  | Sets `stroke-dasharray` on the root `<svg>`                                          |
+| `stroke-dashoffset` | Sets `stroke-dashoffset` on the root `<svg>`                                         |
+| `stroke-linecap`    | Sets `stroke-linecap` on the root `<svg>`                                            |
+| `stroke-linejoin`   | Sets `stroke-linejoin` on the root `<svg>`                                           |
+| `stroke-miterlimit` | Sets `stroke-miterlimit` on the root `<svg>`                                         |
+| `stroke-opacity`    | Sets `stroke-opacity` on the root `<svg>`                                            |
+| `stroke-width`      | Sets `stroke-width` on the root `<svg>`                                              |
 
-		const text = await response.text();
-		const svg = fromSVG(text, searchParams);
+- An empty value removes the attribute. `?fill=` drops `fill` from the root, and `?replace-colors=` strips colors from the whole icon.
+- Parameters that set an attribute on the root don’t affect children that set their own. To recolor those, use `replace-colors`, for example `?replace-colors=currentColor`.
+- `replace-colors` does not change colors set in `style` attributes or `<style>` elements.
+- Encode `#` in hex colors as `%23`.
 
-		return new Response(svg, {
-			headers: {
-				'Cache-Control': `public, s-maxage=86400, max-age=3600`,
-				'Content-Type': 'image/svg+xml; charset=utf-8',
-			},
-		});
-	} catch (error) {
-		return new Response('', { status: 500 });
-	}
-}
+### Symbols
+
+With `symbol=true`, the icon’s contents are wrapped in `<symbol id="icon">`, so a page can reference it as an external file and style it with CSS:
+
+```html
+<svg width="24" height="24">
+	<use href="/icons/camera?symbol=true#icon" />
+</svg>
 ```
 
 ## API
 
 ### `fromSVG(svg, options?)`
 
-Returns the transformed SVG string. `options` is either a `URLSearchParams` or a plain object with camel-cased keys:
+Transforms SVG markup and returns it as a string. `options` is either a `URLSearchParams` or a plain object with camel-cased keys:
 
 ```ts
 import { fromSVG, type Options } from 'iconophor';
 
-const options: Options = { fill: 'currentColor', width: 24, symbol: true };
-const svg = fromSVG(text, options);
+const options: Options = { replaceColors: 'currentColor', width: 24, symbol: true };
+const result = fromSVG(svg, options);
 ```
 
-With no options the input is returned unchanged. Otherwise, invalid XML throws.
+If there is nothing to change, the input is returned as is, without being parsed. Otherwise, invalid XML throws.
 
 ### `fromURL(url, options?)`
 
-Fetches an SVG and transforms it. Resolves to the SVG string, or to a `Response` carrying the error status if the request fails.
+Fetches an SVG and transforms it like `fromSVG`. Resolves to a string on success. If the request fails, it resolves to a `Response` with the same error status, so check which one you got:
 
-## Search parameters
+```ts
+import { fromURL } from 'iconophor';
 
-An empty value removes the attribute. When only one of `width` and `height` is given, the other is calculated from the `viewBox`.
+const result = await fromURL(url, searchParams);
 
-| Search Parameter     | Behavior                                                                                                                                                                                                                                                                                                               |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `?replace-colors`    | Replace all fill and stroke attributes with a different value. This ignores attributes whose value is `none`. Can be used for example to set all colors to `currentColor` or any browser-supported color value. Conversely, can also be used to remove all stroke and fill values by leaving the query parameter empty |
-| `?symbol=true`       | Turns the SVG into a symbol, wrapping the root element's children in a `<symbol>` element with `id="icon"`. This enables loading SVG as external symbols via `<use>`                                                                                                                                                   |
-| `?fill`              | Overrides or sets the `fill` on the root `<svg>` element                                                                                                                                                                                                                                                               |
-| `?stroke`            | Overrides or sets the `stroke` on the root `<svg>` element                                                                                                                                                                                                                                                             |
-| `?width`             | Overrides or sets the `width` on the root `<svg>` element                                                                                                                                                                                                                                                              |
-| `?height`            | Overrides or sets the `height` on the root `<svg>` element                                                                                                                                                                                                                                                             |
-| `?color`             | Overrides or sets the `color` on the root `<svg>` element                                                                                                                                                                                                                                                              |
-| `?fill-opacity`      | Overrides or sets the `fill-opacity` on the root `<svg>` element                                                                                                                                                                                                                                                       |
-| `?fill-rule`         | Overrides or sets the `fill-rule` on the root `<svg>` element                                                                                                                                                                                                                                                          |
-| `?stroke-dasharray`  | Overrides or sets the `stroke-dasharray` on the root `<svg>` element                                                                                                                                                                                                                                                   |
-| `?stroke-dashoffset` | Overrides or sets the `stroke-dashoffset` on the root `<svg>` element                                                                                                                                                                                                                                                  |
-| `?stroke-linecap`    | Overrides or sets the `stroke-linecap` on the root `<svg>` element                                                                                                                                                                                                                                                     |
-| `?stroke-linejoin`   | Overrides or sets the `stroke-linejoin` on the root `<svg>` element                                                                                                                                                                                                                                                    |
-| `?stroke-miterlimit` | Overrides or sets the `stroke-miterlimit` on the root `<svg>` element                                                                                                                                                                                                                                                  |
-| `?stroke-opacity`    | Overrides or sets the `stroke-opacity` on the root `<svg>` element                                                                                                                                                                                                                                                     |
-| `?stroke-width`      | Overrides or sets the `stroke-width` on the root `<svg>` element                                                                                                                                                                                                                                                       |
+if (result instanceof Response) return result;
+
+return new Response(result, { headers: { 'Content-Type': 'image/svg+xml' } });
+```
 
 ## Releasing
 
