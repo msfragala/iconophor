@@ -1,13 +1,12 @@
 {
-	"extends": "./.svelte-kit/tsconfig.json",
+	"include": ["./src"],
 	"compilerOptions": {
-		"allowJs": true,
-		"checkJs": true,
-		"esModuleInterop": true,
+		"rootDir": "./src",
+		"outDir": "./dist",
 		"forceConsistentCasingInFileNames": true,
-		"resolveJsonModule": true,
+		"module": "nodenext",
 		"skipLibCheck": true,
-		"sourceMap": true,
-		"strict": true
+		"strict": true,
+		"target": "esnext"
 	}
 }

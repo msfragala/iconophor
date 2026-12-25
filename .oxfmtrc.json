@@ -1,0 +1,14 @@
+{
+	"$schema": "./node_modules/oxfmt/configuration_schema.json",
+	"trailingComma": "all",
+	"tabWidth": 2,
+	"useTabs": true,
+	"quoteProps": "consistent",
+	"printWidth": 100,
+	"singleQuote": true,
+	"sortPackageJson": false,
+	"ignorePatterns": ["pnpm-lock.yaml", "dist"],
+	"sortImports": {
+		"newlinesBetween": false
+	}
+}

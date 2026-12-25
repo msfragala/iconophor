@@ -1,0 +1,44 @@
+import { visit } from 'unist-util-visit';
+import { fromXml } from 'xast-util-from-xml';
+import { toXml } from 'xast-util-to-xml';
+import { fromSearchParams, type Options } from './lib/options.js';
+import * as plugins from './lib/plugins.js';
+
+export type { Options } from './lib/options.js';
+export type { XastNode } from './lib/xast.js';
+
+export function fromSVG(svg: string, options: Options | URLSearchParams = {}) {
+	if (options instanceof URLSearchParams) {
+		options = fromSearchParams(options);
+	}
+
+	// With nothing to change, return the input untouched instead of parsing it
+	if (Object.values(options).every((value) => value === undefined || value === false)) {
+		return svg;
+	}
+
+	const tree = fromXml(svg);
+
+	visit(tree, 'element', (element) => plugins.replaceColors(element, options));
+
+	const root = tree.children.find((node) => node.type === 'element');
+
+	if (root?.name === 'svg') {
+		plugins.overwriteAttributes(root, options);
+		plugins.autofillDimensions(root, options);
+		plugins.convertToSymbol(root, options);
+	}
+
+	return toXml(tree);
+}
+
+export async function fromURL(url: string, options: Options | URLSearchParams = {}) {
+	const response = await fetch(url);
+
+	if (!response.ok) {
+		return new Response(response.statusText, { status: response.status });
+	}
+
+	const text = await response.text();
+	return fromSVG(text, options);
+}
