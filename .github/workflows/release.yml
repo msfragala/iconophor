@@ -31,8 +31,7 @@ jobs:
     if: needs.select-mode.outputs.mode == 'version'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -41,7 +40,18 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # CI doesn't run by itself on a PR opened with the default token,
+      # so open the version PR as a GitHub App.
+      - uses: actions/create-github-app-token@v3
+        id: app-token
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - uses: changesets/action/version@v2
+        with:
+          github-token: ${{ steps.app-token.outputs.token }}
 
   publish:
     needs: select-mode
